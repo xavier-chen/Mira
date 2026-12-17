@@ -1,0 +1,53 @@
+1
+00:00:00,000 --> 00:00:02,700
+Mira mirrors your iPhone on Ubuntu.
+Desktop recording with simulated phone content.
+
+2
+00:00:02,700 --> 00:00:05,250
+Once paired, connect over the same Wi-Fi network.
+
+3
+00:00:05,250 --> 00:00:08,250
+Move the pointer over the phone.
+Swipe with two fingers to change pages.
+
+4
+00:00:08,250 --> 00:00:11,000
+Scroll vertically to browse a list.
+No mouse button needed.
+
+5
+00:00:11,000 --> 00:00:14,000
+Click a text field and start typing
+on your computer keyboard.
+
+6
+00:00:14,000 --> 00:00:17,150
+Letters and numbers go straight to the phone.
+No clipboard access required.
+
+7
+00:00:17,150 --> 00:00:20,000
+Move to the edge to reveal Home,
+volume and settings above the screen.
+
+8
+00:00:20,000 --> 00:00:22,280
+The toolbar leaves the input field clear.
+Move back to the center to hide it.
+
+9
+00:00:22,280 --> 00:00:25,100
+Experimental camera mode via Safari.
+Scan the QR code and grant camera access.
+
+10
+00:00:25,100 --> 00:00:27,900
+Only the entry screen is shown.
+Physical camera capture is unverified.
+
+11
+00:00:28,000 --> 00:00:31,700
+Mira for Ubuntu 26.04
+github.com/xavier-chen/Mira

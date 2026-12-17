@@ -1,0 +1,227 @@
+component Caption inherits Text {
+    color:#f9f9ff;
+    font-size:14px;
+    vertical-alignment:center;
+    horizontal-alignment:center;
+    wrap:word-wrap;
+}
+component Tool inherits Rectangle {
+    in property <image> icon;
+    in property <string> hint;
+    in property <color> tint:white;
+    callback go();
+    width:36px;height:36px;border-radius:18px;
+    background: hit.pressed ? #ffffff40 : hit.has-hover ? #ffffff26 : transparent;
+    accessible-role:button;accessible-label:hint;
+    accessible-action-default => {root.go();}
+    Image {source:root.icon; width:19px; height:19px; colorize:root.tint;}
+    hit := TouchArea {mouse-cursor:pointer;clicked=>{root.go();}}
+}
+component ToolGroup inherits Rectangle {
+    height:44px;
+    background:#181925f7;
+    border-width:1px;border-color:#ffffff30;border-radius:22px;
+    HorizontalLayout {padding:4px;spacing:0px; @children }
+}
+component Button inherits Rectangle {
+    in property <string> label;
+    in property <bool> filled;
+    callback go();
+    height:44px;border-radius:22px;
+    background:filled ? (hit.has-hover ? #dde4ff : white) : hit.has-hover ? #ffffff24 : #ffffff12;
+    accessible-role:button;accessible-label:label;
+    accessible-action-default=>{root.go();}
+    Caption {text:root.label; color:root.filled ? #232345 : white; font-weight:600;}
+    hit:=TouchArea {mouse-cursor:pointer;clicked=>{root.go();}}
+}
+export component Desk inherits Window {
+    title:"映屿 · Mira";
+    icon:@image-url("logo.svg");
+    background:transparent;no-frame:true;
+    default-font-family:"Noto Sans CJK SC";
+    in-out property <bool> camera;
+    in-out property <bool> settings;
+    in-out property <bool> moblin;
+    in property <bool> paired;
+    in property <bool> busy;
+    in property <bool> live;
+    in property <bool> pairing;
+    in property <bool> demo;
+    in property <bool> has-tray;
+    in property <string> status;
+    in property <bool> failed;
+    in property <string> pin;
+    in property <string> ip;
+    in property <bool> multiple;
+    in property <image> code;
+    in property <image> screen;
+    in property <string> stream-url;
+    in property <float> ratio:0.462;
+    in-out property <float> zoom:1;
+    callback action(string);
+    callback touch(string,float,float);
+    callback scroll(float,float,float,float,float,float);
+    callback type-key(string);
+    private property <bool> edge:false;
+    private property <bool> waiting:root.camera && root.busy && !root.demo && !root.live;
+    private property <float> aspect:root.live ? root.ratio : 0.462;
+    private property <length> major:root.zoom * 714px;
+    private property <length> sw:aspect > 1 ? major : major * aspect;
+    private property <length> sh:aspect > 1 ? major / aspect : major;
+    // Reserve the strip for the entire session so revealing it never moves the touch surface.
+    private property <length> strip-height:root.live ? 52px : 0px;
+    width: sw + 14px; height:sh + 14px + strip-height;
+    function reveal() {
+        root.edge = true;
+        delay.running=true;delay.restart();
+    }
+    delay := Timer {interval:1400ms; running:false;triggered=>{self.running=false;root.edge=false;}}
+    changed live => { root.edge = false;root.settings=false; }
+    function command(name:string) { root.settings=false; root.action(name); }
+    strip:=TouchArea {
+        y:0px;height:root.strip-height;enabled:root.live && !root.settings;
+        bar:=Rectangle {
+            visible:strip.enabled && (root.edge || strip.has-hover);
+            y:0px;height:44px;
+            width:min(parent.width - 6px,root.camera ? 224px : 344px);
+            // Each group has 4px padding at both ends. Leave 8px between groups.
+            property <length> slot:(self.width - 24px) / (root.camera ? 5 : 8);
+            ToolGroup {
+                x:0px;width:8px + bar.slot * (root.camera ? 2 : 5);
+                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/home.svg");hint:"主屏幕";go=>{root.action("home");}}
+                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/minus.svg");hint:"降低音量";go=>{root.action("volume-down");}}
+                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/plus.svg");hint:"提高音量";go=>{root.action("volume-up");}}
+                Tool {width:bar.slot;icon:root.camera ? @image-url("icons/phone.svg") : @image-url("icons/camera.svg");hint:"切换模式";go=>{root.command("switch");}}
+                Tool {width:bar.slot;icon:@image-url("icons/power.svg");tint:#ff999a;hint:"断开";go=>{root.command("stop");}}
+            }
+            ToolGroup {
+                x:parent.width - self.width;width:8px + bar.slot * 3;
+                Rectangle {width:bar.slot;
+                    Image {width:18px;height:18px;source:@image-url("icons/move.svg");}
+                    WindowMoveArea {}
+                }
+                Tool {width:bar.slot;icon:@image-url("icons/hide.svg");hint:"收起";go=>{root.command("hide");}}
+                Tool {width:bar.slot;icon:@image-url("icons/gear.svg");hint:"设置";go=>{root.settings=true;}}
+            }
+        }
+    }
+    bezel:=Rectangle {
+        y:root.strip-height;height:root.sh + 14px;
+        border-radius:root.aspect < 1 ? 39px : 27px; border-color:#717284; border-width:1px;
+        background:#0b0b10;
+        WindowMoveArea {}
+    }
+    face:=Rectangle {
+        x:7px;y:bezel.y + 7px;width:root.sw;height:root.sh;
+        border-radius:root.aspect < 1 ? 32px : 20px;
+        background:#151629; clip:true;
+        if !root.live: Rectangle {
+            Image { source:@image-url("shore.svg"); image-fit:cover; width:parent.width;height:parent.height; }
+            WindowMoveArea {}
+            if !root.busy: Rectangle {
+                y:parent.height * 0.185;height:113px;
+                Caption {y:0px;height:60px;font-size:41px;font-weight:650;letter-spacing:1px;text:root.camera ? "摄像头" : "映屿";}
+                Caption {y:68px;height:24px; text:root.camera ? (root.moblin ? "M O B L I N" : "S A F A R I") : "M I R A"; font-size:14px; color:#eceaff;font-weight:600;letter-spacing:2px;}
+            }
+            if root.busy: Rectangle {background:#10112c97;}
+            if root.waiting: Rectangle {
+                y:parent.height * 0.12; height: parent.height * 0.59;
+                Caption {y:0px; height:32px; font-size:21px; font-weight:650; text:root.moblin ? "扫码导入 Moblin" : "用 iPhone 扫码";}
+                Image { y:48px; width:min(267px,parent.width - 26px);height:self.width;image-rendering:pixelated;source:root.code; }
+                Caption {y:min(267px,parent.width - 26px) + 56px;height:26px; font-size:13px; text:root.moblin ? "仅向你的电脑推流" : root.stream-url; }
+            }
+            if root.busy && !root.waiting: Rectangle {
+                height:208px;
+                Caption {height:32px;y:0px; font-size:20px;font-weight:650;text:root.pairing ? "无线配对" : root.demo ? "正在启动" : "正在连接 iPhone";}
+                Caption {height:72px;y:42px;font-size:root.pin == "" ? 18px : 35px; letter-spacing:3px;text:root.pin == "" ? "•••" : root.pin;}
+                Caption {height:80px;y:120px;width:parent.width - 42px;text:root.pairing ? (root.pin == "" ? "启用开发者模式，打开「已配对的 Mac」，选取 Mira。" : "在 iPhone 上输入配对码") : "请保持手机解锁"; }
+            }
+            Rectangle {
+                width:parent.width - 50px;height:170px;y:parent.height - self.height - 26px;
+                Caption {y:0px;height:56px; width:parent.width; font-size:13px;color:root.failed ? #ffc4bd : #ebebff; overflow:elide;
+                    text:root.failed || root.busy ? root.status : root.camera ? (root.moblin ? "同一 Wi-Fi · SRT 加密传输" : "同一 Wi-Fi · Safari 免安装") : root.paired ? "已配对  ·  iPhone" : "在同一 Wi-Fi 下无线配对";}
+                Button { y:65px;filled:true;
+                    label:root.busy ? (root.pairing ? "取消配对" : root.camera ? "停止接收" : "取消连接") : root.camera ? "开启无线接收" : root.paired ? "连接 iPhone" : "无线配对";
+                    go=>{root.command(root.busy ? "stop" : root.camera ? (root.moblin ? "receive" : "safari") : root.paired ? "mirror" : "pair");}
+                }
+                if !root.busy: Button { y:118px;label:root.camera ? "返回手机镜像" : "用作摄像头";go=>{root.command("switch");}}
+                if root.waiting: Caption {y:118px;height:48px; font-size:12px;text:root.moblin ? "在 Moblin 中选 iPhone Desk，点 Go Live" : "本地临时证书 · 请核对地址\n请在 Safari 中允许相机并保持前台"; }
+            }
+        }
+        if root.live: Rectangle {
+            Image {source:root.screen; width:parent.width; height:parent.height; image-fit:fill;}
+            keyboard:=FocusScope {
+                enabled:!root.camera && !root.settings;
+                key-pressed(e)=>{
+                    if e.text==Key.Escape {root.reveal();return accept;}
+                    if e.modifiers.control && e.text==" " {root.action("language");return accept;}
+                    if e.modifiers.control || e.modifiers.meta || e.modifiers.alt {return reject;}
+                    if e.text==Key.Backspace {root.action("backspace");}
+                    else if e.text==Key.Return {root.action("enter");}
+                    else if e.text==Key.LeftArrow {root.action("left");}
+                    else if e.text==Key.RightArrow {root.action("right");}
+                    else if e.text==Key.UpArrow {root.action("up");}
+                    else if e.text==Key.DownArrow {root.action("down");}
+                    else {root.type-key(e.text);}
+                    return accept;
+                }
+            }
+            surface:=TouchArea {
+                property <bool> down;
+                scroll-event(ev)=>{
+                    if root.camera || root.settings || self.down {return reject;}
+                    root.scroll(self.mouse-x / self.width, self.mouse-y / self.height,
+                                ev.delta-x / 1px, ev.delta-y / 1px, self.width / 1px, self.height / 1px);
+                    return accept;
+                }
+                moved=>{ if self.down {root.touch("move",self.mouse-x / self.width,self.mouse-y / self.height);} }
+                pointer-event(ev)=>{
+                    if ev.kind == PointerEventKind.move {
+                        if !self.down {
+                            if self.mouse-x<28px || self.mouse-x>self.width - 28px || self.mouse-y<62px || self.mouse-y>self.height - 72px {root.reveal();}
+                            else {root.edge=false;}
+                        }
+                        return;
+                    }
+                    if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right {root.reveal();return;}
+                    if root.camera {return;}
+                    if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                        keyboard.focus();self.down=true;
+                        root.touch("contact", self.mouse-x / self.width,self.mouse-y / self.height);
+                    }
+                    if self.down && (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                        self.down=false;
+                        root.touch("release",self.mouse-x / self.width,self.mouse-y / self.height);
+                    }
+                }
+            }
+        }
+        if !root.live && !root.settings: Rectangle {
+            x:parent.width - self.width - 13px; y:13px; width:78px; height:40px;
+            border-radius:20px;background:#16172a5c;
+            Tool {x:3px;icon:@image-url("icons/hide.svg");hint:"收起";go=>{root.command("hide");}}
+            Tool {x:39px;icon:@image-url("icons/gear.svg");hint:"设置";go=>{root.settings=true;}}
+        }
+        if root.settings: Rectangle {
+            background:#0a0c20b8;
+            TouchArea {clicked=>{root.settings=false;}}
+            Rectangle {
+                width:min(305px,parent.width - 24px);height:min(root.busy ? 248px : root.camera ? 348px : 298px,parent.height - 14px);background:#1e2138fa; border-radius:25px;
+                TouchArea {}
+                Caption {x:20px;y:10px;height:40px;font-size:18px; font-weight:650;text:"映屿设置";}
+                Tool {x:parent.width - 48px;y:12px;icon:@image-url("icons/close.svg");hint:"返回";go=>{root.settings=false;}}
+                VerticalLayout {y:55px; x:15px; width:parent.width - 30px;alignment:start;spacing:6px;
+                    Caption {height:22px;text:"Wi-Fi    "+root.ip; font-size:13px;color:#c1c6ec;}
+                    HorizontalLayout {spacing:4px;
+                        for size[i] in ["小","中","大"]: Button {label:size;filled:round(root.zoom*100)==(i==0 ? 85 : i==1 ? 100 : 115);go=>{root.zoom=i==0 ? 0.85 : i==1 ? 1 : 1.15;}}
+                    }
+                    if !root.busy: Button {label:root.camera ? (root.moblin ? "改用 Safari" : "改用 Moblin") : "重新配对";go=>{if root.camera {root.moblin=!root.moblin;}else{root.command("pair");}}}
+                    if !root.busy && root.camera: Button {label:"测试虚拟摄像头";go=>{root.command("demo");}}
+                    if !root.busy: Button {label:root.multiple ? "切换局域网地址" : "刷新局域网地址";go=>{root.action("refresh");}}
+                    if root.busy: Button {label:"断开连接";go=>{root.command("stop");}}
+                    Button {label:"退出映屿";go=>{root.command("quit");}}
+                }
+            }
+        }
+    }
+}

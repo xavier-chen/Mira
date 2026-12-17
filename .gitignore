@@ -1,0 +1,15 @@
+/.venv/
+/target/
+/dist/
+__pycache__/
+*.pyc
+*.plist
+*.key
+*.pem
+*.p12
+*.sock
+.env
+.env.*
+*.log
+*.mp4
+*.mov

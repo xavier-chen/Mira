@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>映屿 · 无线摄像头</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d2422;color:#f5fffa;font:16px/1.55 -apple-system,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 20px calc(env(safe-area-inset-bottom) + 22px)}
+h1{font-size:24px;margin:12px 0 0}header{color:#97e4ba;font-size:15px;font-weight:650}
+p{margin:8px 0 20px;color:#bbd0c5;font-size:14px;overflow-wrap:anywhere}
+video{width:100%;height:40vh;object-fit:contain;display:block;background:#071413;border-radius:20px}
+#state{padding:16px 0;min-height:66px}section{display:flex;gap:10px}
+button{font:inherit;font-weight:600;color:#13372c;border:0;border-radius:14px;background:#a6edbf;padding:15px 12px;flex:1}
+button:disabled{opacity:.4}button#flip{color:white;background:#25453c}
+button[hidden]{display:none}button#stop{background:#ffc4b4;color:#7b2511}
+@media (orientation:landscape){main{max-width:none;padding:14px 26px}video{float:right;width:54%;height:86vh;margin-left:16px}h1{font-size:19px}p{margin:6px 0}#state{min-height:48px;padding:8px 0}button{padding:10px 4px}}
+</style>
+<main>
+<video muted autoplay playsinline></video>
+<header>映屿 · Mira</header>
+<h1>无线摄像头</h1>
+<p>视频仅发送至 <b id="host"></b>。请核对电脑地址，保持本页在前台，横放手机可填满画面。</p>
+<div id="state" role="status">开始前请确认电脑正在等待接收。</div>
+<section><button id="start">共享摄像头</button><button id="stop" hidden>停止共享</button><button id="flip">切换到前置</button></section>
+<p>仅申请相机权限，不使用麦克风。切换应用或锁屏会停止共享。</p>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), video=$('video'), statusEl=$('#state'), canvas=document.createElement('canvas');
+const key=location.hash.slice(1), context=canvas.getContext('2d',{alpha:false});
+history.replaceState(null,'','/');
+$('#host').textContent=location.host;
+let facing='environment', active=false, generation=0, wake, pending;
+function stop(message){
+  ++generation;active=false;
+  pending?.abort();video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;
+  wake?.release().catch(()=>{});wake=null;
+  $('#start').hidden=false;$('#stop').hidden=true;statusEl.textContent=message;
+}
+async function send(path,body){
+  const abort=new AbortController();pending=abort;
+  const timer=setTimeout(()=>abort.abort(),4200);
+  try{
+    const result=await fetch('/'+path,{method:'POST',signal:abort.signal,headers:{'X-Camera-Key':key},body,credentials:'omit',cache:'no-store'});
+    if(!result.ok)throw new Error('接收已过期，请重新扫码。');
+  }finally{clearTimeout(timer)}
+}
+async function start(){
+  if(active)return;
+  if(!key){stop('请用 iPhone 相机重新扫描电脑上的二维码。');return}
+  if(!isSecureContext || !navigator.mediaDevices?.getUserMedia){stop('Safari 未允许此页面使用相机。请确认使用 Safari 和安全连接。');return}
+  active=true;
+  const id=++generation;
+  $('#start').hidden=true;$('#stop').hidden=false;
+  statusEl.textContent='正在连接电脑…';
+  try{
+    await send('ready');
+    if(id!==generation)return;
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24}}});
+    if(id!==generation){stream.getTracks().forEach(t=>t.stop());return}
+    video.srcObject=stream;await video.play();
+    if(id!==generation)return;
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(id===generation)wake=w;else w.release()}).catch(()=>{});
+    stream.getVideoTracks()[0].onended=()=>{if(id===generation)stop('相机已停止。')};
+    let count=0,clock=performance.now();statusEl.textContent='正在发送视频…';
+    while(id===generation){
+      const now=performance.now(),w=video.videoWidth,h=video.videoHeight;
+      if(w&&h&&video.readyState>=2){
+        const scale=Math.min(1,1280/Math.max(w,h),720/Math.min(w,h));
+        const cw=2*Math.round(w*scale/2),ch=2*Math.round(h*scale/2);
+        if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+        context.drawImage(video,0,0,cw,ch);
+        const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.74));
+        if(id!==generation)return;
+        if(!jpeg)throw Error('无法编码画面。');
+        await send('frame',jpeg);
+        if(id!==generation)return;
+        if(++count && now-clock>1000){
+          statusEl.textContent='共享中 · '+cw+' × '+ch+' · '+Math.round(count*1000/(now-clock))+' fps';
+          count=0;clock=now;
+        }
+      }
+      await new Promise(resolve=>setTimeout(resolve,Math.max(1,42-performance.now()+now)));
+    }
+  }catch(e){if(id===generation)stop(e.name==='NotAllowedError'?'没有相机权限，请在 Safari 中允许访问。':'连接停止，请检查电脑或重新扫码。')}
+}
+$('#start').onclick=start;
+$('#stop').onclick=()=>stop('已停止共享。');
+$('#flip').onclick=()=>{
+  facing=facing==='environment'?'user':'environment';
+  $('#flip').textContent=facing==='user'?'切换到后置':'切换到前置';
+  if(active){stop('切换中…');start()}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('已暂停，请重新开始。')});
+addEventListener('pagehide',()=>stop('已停止共享。'));
+</script>
+</html>
