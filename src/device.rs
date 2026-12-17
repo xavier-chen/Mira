@@ -1,5 +1,6 @@
 // pymobiledevice3 is a pinned, isolated local adapter to Apple's CoreDevice services.
 // Keep pairing records in this application's directory. No usbmux discovery/fallback.
+use crate::lang::tr;
 use crate::{config, Context, Event, Result};
 use std::{
     env, fs,
@@ -23,7 +24,11 @@ pub fn python() -> Result<PathBuf> {
             return Ok(path);
         }
     }
-    Err("缺少无线适配器，请先运行 setup.sh".into())
+    Err(tr(
+        "Wireless adapter missing. Run setup.sh first.",
+        "缺少无线适配器，请先运行 setup.sh",
+    )
+    .into())
 }
 fn record() -> Result<String> {
     let folder = config::state_dir()?.join("pymobiledevice3");
@@ -43,10 +48,13 @@ fn record() -> Result<String> {
         }
     }
     found.sort();
-    found
-        .pop()
-        .map(|(_, id)| id)
-        .ok_or_else(|| "尚未配对，请先选择「无线配对」".into())
+    found.pop().map(|(_, id)| id).ok_or_else(|| {
+        tr(
+            "Select Pair over Wi-Fi first.",
+            "尚未配对，请先选择「无线配对」",
+        )
+        .into()
+    })
 }
 pub fn paired() -> bool {
     record().is_ok()
@@ -165,26 +173,80 @@ impl Adapter {
             }
             let lower = line.to_lowercase();
             for (key, message) in [
-                ("timed out", "连接超时，请确认手机已解锁并处于同一无线网络"),
+                (
+                    "timed out",
+                    tr(
+                        "Timed out. Unlock your iPhone and check Wi-Fi.",
+                        "连接超时，请确认手机已解锁并处于同一无线网络",
+                    ),
+                ),
                 (
                     "did not answer",
-                    "未发现已配对的 iPhone，请解锁并检查同一 Wi-Fi 和局域网隔离",
+                    tr(
+                        "iPhone not found. Unlock it and check Wi-Fi and network isolation.",
+                        "未发现已配对的 iPhone，请解锁并检查同一 Wi-Fi 和局域网隔离",
+                    ),
                 ),
                 (
                     "camera or microphone",
-                    "请先退出手机上使用相机或麦克风的应用",
+                    tr(
+                        "Close iPhone apps using the camera or microphone.",
+                        "请先退出手机上使用相机或麦克风的应用",
+                    ),
                 ),
-                ("failed to query", "无法下载开发者映像，请检查互联网连接"),
-                ("developer mode is disabled", "请先在 iPhone 开启开发者模式"),
-                ("proxyerror", "无法通过代理访问签名服务，请检查网络"),
-                ("tss refused", "Apple 未批准开发者映像，请确认 iOS 版本兼容"),
+                (
+                    "failed to query",
+                    tr(
+                        "Developer image download failed. Check your internet connection.",
+                        "无法下载开发者映像，请检查互联网连接",
+                    ),
+                ),
+                (
+                    "developer mode is disabled",
+                    tr(
+                        "Enable Developer Mode on your iPhone.",
+                        "请先在 iPhone 开启开发者模式",
+                    ),
+                ),
+                (
+                    "proxyerror",
+                    tr(
+                        "Cannot reach the signing service. Check proxy settings.",
+                        "无法通过代理访问签名服务，请检查网络",
+                    ),
+                ),
+                (
+                    "tss refused",
+                    tr(
+                        "Apple rejected the developer image. Check iOS compatibility.",
+                        "Apple 未批准开发者映像，请确认 iOS 版本兼容",
+                    ),
+                ),
                 (
                     "signing server (tss) refused",
-                    "Apple 未批准开发者映像，请确认 iOS 版本兼容",
+                    tr(
+                        "Apple rejected the developer image. Check iOS compatibility.",
+                        "Apple 未批准开发者映像，请确认 iOS 版本兼容",
+                    ),
                 ),
-                ("no such option", "适配器版本不兼容，请运行 setup.sh"),
-                ("no module named", "无线适配器安装不完整，请运行 setup.sh"),
-                ("lockederror", "请在 iPhone 上解锁后重试"),
+                (
+                    "no such option",
+                    tr(
+                        "Incompatible adapter. Run setup.sh.",
+                        "适配器版本不兼容，请运行 setup.sh",
+                    ),
+                ),
+                (
+                    "no module named",
+                    tr(
+                        "Adapter installation incomplete. Run setup.sh.",
+                        "无线适配器安装不完整，请运行 setup.sh",
+                    ),
+                ),
+                (
+                    "lockederror",
+                    tr("Unlock your iPhone and retry.", "请在 iPhone 上解锁后重试"),
+                ),
             ] {
                 if lower.contains(key) {
                     self.problem = Some(message);
@@ -196,7 +258,10 @@ impl Adapter {
             Some(status) if status.success() => Ok(true),
             Some(_) => Err(self
                 .problem
-                .unwrap_or("无线连接失败，请检查开发者模式、手机解锁状态和网络后重试")
+                .unwrap_or(tr(
+                    "Connection failed. Check Developer Mode, Wi-Fi and lock status.",
+                    "无线连接失败，请检查开发者模式、手机解锁状态和网络后重试",
+                ))
                 .into()),
         }
     }
@@ -207,7 +272,11 @@ impl Adapter {
                 return Ok(());
             }
             if start.elapsed() > Duration::from_secs(timeout) {
-                return Err("操作超时，请检查网络后重试".into());
+                return Err(tr(
+                    "Timed out. Check your network and retry.",
+                    "操作超时，请检查网络后重试",
+                )
+                .into());
             }
             thread::sleep(Duration::from_millis(100))
         }
@@ -219,7 +288,10 @@ fn pair_pin(line: &str) -> Option<&str> {
     (code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit())).then_some(code)
 }
 pub fn pair(ctx: &Context) -> Result<()> {
-    ctx.status("准备无线配对 · 请在 iPhone 上选中 Mira");
+    ctx.status(tr(
+        "Select Mira on your iPhone.",
+        "准备无线配对 · 请在 iPhone 上选中 Mira",
+    ));
     Adapter::start(
         &["remote", "pair-host", "--name", "Mira", "--timeout", "180"],
         None,
@@ -227,14 +299,20 @@ pub fn pair(ctx: &Context) -> Result<()> {
     .run(ctx, 200)?;
     if !ctx.stopped() {
         record()?;
-        ctx.status("配对成功 · 点击「连接手机」开始镜像");
+        ctx.status(tr(
+            "Paired. Click Connect iPhone to start mirroring.",
+            "配对成功 · 点击「连接手机」开始镜像",
+        ));
     }
     Ok(())
 }
 
 pub fn mirror(ctx: &Context, inputs: Receiver<crate::mirror::Input>) -> Result<()> {
     let id = record()?;
-    ctx.status("通过 Wi-Fi 查找手机，准备开发者映像…");
+    ctx.status(tr(
+        "Looking for your iPhone and preparing the developer image…",
+        "通过 Wi-Fi 查找手机，准备开发者映像…",
+    ));
     Adapter::start(
         &["mounter", "auto-mount", "--remotepairing", "--udid", &id],
         None,
@@ -243,7 +321,10 @@ pub fn mirror(ctx: &Context, inputs: Receiver<crate::mirror::Input>) -> Result<(
     if ctx.stopped() {
         return Ok(());
     }
-    ctx.status("已连接开发者服务，等待手机画面…");
+    ctx.status(tr(
+        "Connected. Waiting for video…",
+        "已连接开发者服务，等待手机画面…",
+    ));
     let socket = TcpListener::bind(("127.0.0.1", 0))?;
     let port = socket.local_addr()?.port();
     let password = config::secret()?;
@@ -268,13 +349,17 @@ pub fn mirror(ctx: &Context, inputs: Receiver<crate::mirror::Input>) -> Result<(
     let start = Instant::now();
     while !ctx.stopped() {
         if adapter.poll(ctx)? {
-            return Err("设备已断开".into());
+            return Err(tr("Device disconnected.", "设备已断开").into());
         }
         if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
             break;
         }
         if start.elapsed() > Duration::from_secs(55) {
-            return Err("设备未返回画面，请解锁并关闭相机后重试".into());
+            return Err(tr(
+                "No video. Unlock your iPhone and close Camera.",
+                "设备未返回画面，请解锁并关闭相机后重试",
+            )
+            .into());
         }
         thread::sleep(Duration::from_millis(150));
     }

@@ -1,3 +1,4 @@
+use crate::lang::tr;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::{json, Value};
 use std::{
@@ -14,7 +15,7 @@ pub fn state_dir() -> io::Result<PathBuf> {
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/share")))
-        .ok_or_else(|| io::Error::other("找不到用户目录"))?
+        .ok_or_else(|| io::Error::other(tr("Home directory not found.", "找不到用户目录")))?
         .join("iphone-desk");
     fs::DirBuilder::new()
         .recursive(true)
@@ -37,7 +38,10 @@ pub fn camera_key(renew: bool) -> io::Result<String> {
         if s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Ok(s);
         }
-        return Err(io::Error::other("密钥文件损坏，请重置密钥"));
+        return Err(io::Error::other(tr(
+            "Invalid camera key. Reset the key.",
+            "密钥文件损坏，请重置密钥",
+        )));
     }
     let key = secret()?;
     let temp = path.with_extension("new");

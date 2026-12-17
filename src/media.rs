@@ -1,3 +1,4 @@
+use crate::lang::tr;
 use crate::{config::PORT, Context, Result};
 use gst::prelude::*;
 use gst_app::{AppSink, AppSrc};
@@ -18,18 +19,21 @@ impl Frame {
         let s = sample
             .caps()
             .and_then(|c| c.structure(0))
-            .ok_or("没有视频格式")?;
+            .ok_or(tr("Missing video format.", "没有视频格式"))?;
         let (w, h) = (
             s.get::<i32>("width")? as usize,
             s.get::<i32>("height")? as usize,
         );
         if w == 0 || h == 0 || w > 8192 || h > 8192 {
-            return Err("画面尺寸异常".into());
+            return Err(tr("Invalid frame size.", "画面尺寸异常").into());
         }
-        let data = sample.buffer().ok_or("没有视频数据")?.map_readable()?;
+        let data = sample
+            .buffer()
+            .ok_or(tr("Missing video data.", "没有视频数据"))?
+            .map_readable()?;
         let stride = (w * 3 + 3) & !3;
         if data.len() < stride * h {
-            return Err("视频帧不完整".into());
+            return Err(tr("Incomplete video frame.", "视频帧不完整").into());
         }
         let mut pixels = Vec::with_capacity(w * h * 3);
         for row in data.chunks_exact(stride).take(h) {
@@ -66,13 +70,15 @@ impl Video {
     fn new(description: &str) -> Result<Self> {
         let pipeline = gst::parse::launch(description)?
             .downcast::<gst::Pipeline>()
-            .map_err(|_| "无法建立视频管线")?;
+            .map_err(|_| tr("Could not create the video pipeline.", "无法建立视频管线"))?;
         let preview = pipeline
             .by_name("view")
-            .ok_or("缺少预览组件")?
+            .ok_or(tr("Missing preview component.", "缺少预览组件"))?
             .downcast::<AppSink>()
-            .map_err(|_| "预览组件不可用")?;
-        let bus = pipeline.bus().ok_or("视频消息总线不可用")?;
+            .map_err(|_| tr("Preview unavailable.", "预览组件不可用"))?;
+        let bus = pipeline
+            .bus()
+            .ok_or(tr("Video message bus unavailable.", "视频消息总线不可用"))?;
         Ok(Self {
             pipeline,
             preview,
@@ -95,9 +101,12 @@ impl Video {
         Ok((player, src))
     }
     fn play(&self) -> Result<()> {
-        self.pipeline
-            .set_state(gst::State::Playing)
-            .map_err(|_| "无法启动视频，请检查端口占用、PipeWire 及 GStreamer 组件")?;
+        self.pipeline.set_state(gst::State::Playing).map_err(|_| {
+            tr(
+                "Video failed to start. Check ports, PipeWire and GStreamer.",
+                "无法启动视频，请检查端口占用、PipeWire 及 GStreamer 组件",
+            )
+        })?;
         Ok(())
     }
     pub fn camera(ip: Ipv4Addr, key: &str, source: Source) -> Result<Self> {
@@ -153,9 +162,18 @@ impl Video {
         while let Some(msg) = self.bus.pop() {
             match msg.view() {
                 gst::MessageView::Error(e) => {
-                    return Err(format!("视频处理失败 · {}", e.error()).into())
+                    return Err(format!(
+                        "{} · {}",
+                        tr("Video processing failed", "视频处理失败"),
+                        e.error()
+                    )
+                    .into())
                 }
-                gst::MessageView::Eos(_) => return Err("视频已结束，请重新连接".into()),
+                gst::MessageView::Eos(_) => {
+                    return Err(
+                        tr("Video ended. Please reconnect.", "视频已结束，请重新连接").into(),
+                    )
+                }
                 _ => {}
             }
         }
@@ -198,27 +216,43 @@ pub fn camera(ctx: &Context, ip: Ipv4Addr, key: &str, source: Source) -> Result<
         None
     };
     ctx.status(if source == Source::Safari {
-        "等待 Safari · 扫码后点「共享摄像头」"
+        tr(
+            "Scan with your iPhone and tap Share camera.",
+            "等待 Safari · 扫码后点「共享摄像头」",
+        )
     } else if pattern {
-        "正在启动测试画面"
+        tr("Starting the test pattern…", "正在启动测试画面")
     } else {
-        "等待 Moblin 推流，请在手机上点 Go Live"
+        tr(
+            "Waiting for Moblin. Tap Go Live on your iPhone.",
+            "等待 Moblin 推流，请在手机上点 Go Live",
+        )
     });
     let mut last = None;
     while !ctx.stopped() {
         if let Some(frame) = video.frame()? {
             if last.is_none() {
                 ctx.status(if pattern {
-                    "测试中 · 在视频应用中选择 Desk-Test"
+                    tr(
+                        "Testing. Select Desk-Test in your video app.",
+                        "测试中 · 在视频应用中选择 Desk-Test",
+                    )
                 } else {
-                    "已接收 · 在视频应用中选择 iPhone-Desk"
+                    tr(
+                        "Streaming. Select iPhone-Desk in your video app.",
+                        "已接收 · 在视频应用中选择 iPhone-Desk",
+                    )
                 })
             }
             last = Some(Instant::now());
             ctx.present(frame);
         }
         if last.is_some_and(|t| t.elapsed() > Duration::from_secs(6)) {
-            return Err("视频信号中断，已停止共享".into());
+            return Err(tr(
+                "Video signal lost. Sharing stopped.",
+                "视频信号中断，已停止共享",
+            )
+            .into());
         }
     }
     Ok(())
@@ -243,13 +277,13 @@ pub fn self_test() -> Result<()> {
         while t.elapsed() < Duration::from_secs(8) && count < 10 {
             if let Some(f) = video.frame()? {
                 if f.width != 640 || f.height != 360 || !f.pixels.iter().any(|&v| v >= 200) {
-                    return Err("预览帧不正确".into());
+                    return Err(tr("Unexpected preview frame.", "预览帧不正确").into());
                 }
                 count += 1;
             }
         }
         if count < 10 {
-            return Err("SRT 超时".into());
+            return Err(tr("SRT timed out.", "SRT 超时").into());
         }
         println!("PASS · encrypted SRT → H.264 → 10 preview frames");
         let output = Command::new("timeout")
@@ -272,7 +306,8 @@ pub fn self_test() -> Result<()> {
             || !output.stdout.iter().any(|&v| v > 200)
         {
             return Err(format!(
-                "PipeWire 读帧失败 · {} bytes · {}",
+                "{} · {} bytes · {}",
+                tr("Failed to read PipeWire frames", "PipeWire 读帧失败"),
                 output.stdout.len(),
                 String::from_utf8_lossy(&output.stderr)
             )

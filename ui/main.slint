@@ -35,7 +35,11 @@ component Button inherits Rectangle {
     hit:=TouchArea {mouse-cursor:pointer;clicked=>{root.go();}}
 }
 export component Desk inherits Window {
-    title:"映屿 · Mira";
+    in property <bool> chinese;
+    pure function localize(en: string, zh: string) -> string {
+        return root.chinese ? zh : en;
+    }
+    title:root.localize("Mira", "映屿 · Mira");
     icon:@image-url("logo.svg");
     background:transparent;no-frame:true;
     default-font-family:"Noto Sans CJK SC";
@@ -88,11 +92,11 @@ export component Desk inherits Window {
             property <length> slot:(self.width - 24px) / (root.camera ? 5 : 8);
             ToolGroup {
                 x:0px;width:8px + bar.slot * (root.camera ? 2 : 5);
-                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/home.svg");hint:"主屏幕";go=>{root.action("home");}}
-                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/minus.svg");hint:"降低音量";go=>{root.action("volume-down");}}
-                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/plus.svg");hint:"提高音量";go=>{root.action("volume-up");}}
-                Tool {width:bar.slot;icon:root.camera ? @image-url("icons/phone.svg") : @image-url("icons/camera.svg");hint:"切换模式";go=>{root.command("switch");}}
-                Tool {width:bar.slot;icon:@image-url("icons/power.svg");tint:#ff999a;hint:"断开";go=>{root.command("stop");}}
+                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/home.svg");hint:root.localize("Home", "主屏幕");go=>{root.action("home");}}
+                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/minus.svg");hint:root.localize("Volume down", "降低音量");go=>{root.action("volume-down");}}
+                if !root.camera: Tool {width:bar.slot;icon:@image-url("icons/plus.svg");hint:root.localize("Volume up", "提高音量");go=>{root.action("volume-up");}}
+                Tool {width:bar.slot;icon:root.camera ? @image-url("icons/phone.svg") : @image-url("icons/camera.svg");hint:root.localize("Switch modes", "切换模式");go=>{root.command("switch");}}
+                Tool {width:bar.slot;icon:@image-url("icons/power.svg");tint:#ff999a;hint:root.localize("Disconnect", "断开");go=>{root.command("stop");}}
             }
             ToolGroup {
                 x:parent.width - self.width;width:8px + bar.slot * 3;
@@ -100,8 +104,8 @@ export component Desk inherits Window {
                     Image {width:18px;height:18px;source:@image-url("icons/move.svg");}
                     WindowMoveArea {}
                 }
-                Tool {width:bar.slot;icon:@image-url("icons/hide.svg");hint:"收起";go=>{root.command("hide");}}
-                Tool {width:bar.slot;icon:@image-url("icons/gear.svg");hint:"设置";go=>{root.settings=true;}}
+                Tool {width:bar.slot;icon:@image-url("icons/hide.svg");hint:root.localize("Hide", "收起");go=>{root.command("hide");}}
+                Tool {width:bar.slot;icon:@image-url("icons/gear.svg");hint:root.localize("Settings", "设置");go=>{root.settings=true;}}
             }
         }
     }
@@ -120,32 +124,32 @@ export component Desk inherits Window {
             WindowMoveArea {}
             if !root.busy: Rectangle {
                 y:parent.height * 0.185;height:113px;
-                Caption {y:0px;height:60px;font-size:41px;font-weight:650;letter-spacing:1px;text:root.camera ? "摄像头" : "映屿";}
-                Caption {y:68px;height:24px; text:root.camera ? (root.moblin ? "M O B L I N" : "S A F A R I") : "M I R A"; font-size:14px; color:#eceaff;font-weight:600;letter-spacing:2px;}
+                Caption {y:0px;height:60px;font-size:41px;font-weight:650;letter-spacing:1px;text:root.camera ? root.localize("Camera", "摄像头") : root.localize("Mira", "映屿");}
+                Caption {y:68px;height:24px; text:root.camera ? (root.moblin ? "M O B L I N" : "S A F A R I") : root.localize("M I R R O R", "M I R A"); font-size:14px; color:#eceaff;font-weight:600;letter-spacing:2px;}
             }
             if root.busy: Rectangle {background:#10112c97;}
             if root.waiting: Rectangle {
                 y:parent.height * 0.12; height: parent.height * 0.59;
-                Caption {y:0px; height:32px; font-size:21px; font-weight:650; text:root.moblin ? "扫码导入 Moblin" : "用 iPhone 扫码";}
+                Caption {y:0px; height:32px; font-size:21px; font-weight:650; text:root.moblin ? root.localize("Scan to add to Moblin", "扫码导入 Moblin") : root.localize("Scan with your iPhone", "用 iPhone 扫码");}
                 Image { y:48px; width:min(267px,parent.width - 26px);height:self.width;image-rendering:pixelated;source:root.code; }
-                Caption {y:min(267px,parent.width - 26px) + 56px;height:26px; font-size:13px; text:root.moblin ? "仅向你的电脑推流" : root.stream-url; }
+                Caption {y:min(267px,parent.width - 26px) + 56px;height:26px; font-size:13px; text:root.moblin ? root.localize("Stream only to this computer", "仅向你的电脑推流") : root.stream-url; }
             }
             if root.busy && !root.waiting: Rectangle {
                 height:208px;
-                Caption {height:32px;y:0px; font-size:20px;font-weight:650;text:root.pairing ? "无线配对" : root.demo ? "正在启动" : "正在连接 iPhone";}
+                Caption {height:32px;y:0px; font-size:20px;font-weight:650;text:root.pairing ? root.localize("Pair over Wi-Fi", "无线配对") : root.demo ? root.localize("Starting", "正在启动") : root.localize("Connecting to iPhone", "正在连接 iPhone");}
                 Caption {height:72px;y:42px;font-size:root.pin == "" ? 18px : 35px; letter-spacing:3px;text:root.pin == "" ? "•••" : root.pin;}
-                Caption {height:80px;y:120px;width:parent.width - 42px;text:root.pairing ? (root.pin == "" ? "启用开发者模式，打开「已配对的 Mac」，选取 Mira。" : "在 iPhone 上输入配对码") : "请保持手机解锁"; }
+                Caption {height:80px;y:120px;width:parent.width - 42px;text:root.pairing ? (root.pin == "" ? root.localize("Enable Developer Mode. Open Paired Macs and select Mira.", "启用开发者模式，打开「已配对的 Mac」，选取 Mira。") : root.localize("Enter the code on your iPhone.", "在 iPhone 上输入配对码")) : root.localize("Keep your iPhone unlocked.", "请保持手机解锁"); }
             }
             Rectangle {
                 width:parent.width - 50px;height:170px;y:parent.height - self.height - 26px;
                 Caption {y:0px;height:56px; width:parent.width; font-size:13px;color:root.failed ? #ffc4bd : #ebebff; overflow:elide;
-                    text:root.failed || root.busy ? root.status : root.camera ? (root.moblin ? "同一 Wi-Fi · SRT 加密传输" : "同一 Wi-Fi · Safari 免安装") : root.paired ? "已配对  ·  iPhone" : "在同一 Wi-Fi 下无线配对";}
+                    text:root.failed || root.busy ? root.status : root.camera ? (root.moblin ? root.localize("Same Wi-Fi  ·  Encrypted SRT", "同一 Wi-Fi · SRT 加密传输") : root.localize("Same Wi-Fi  ·  Safari", "同一 Wi-Fi · Safari 免安装")) : root.paired ? root.localize("iPhone paired", "已配对  ·  iPhone") : root.localize("Join the same Wi-Fi network.", "在同一 Wi-Fi 下无线配对");}
                 Button { y:65px;filled:true;
-                    label:root.busy ? (root.pairing ? "取消配对" : root.camera ? "停止接收" : "取消连接") : root.camera ? "开启无线接收" : root.paired ? "连接 iPhone" : "无线配对";
+                    label:root.busy ? (root.pairing ? root.localize("Cancel pairing", "取消配对") : root.camera ? root.localize("Stop receiving", "停止接收") : root.localize("Cancel", "取消连接")) : root.camera ? root.localize("Start receiver", "开启无线接收") : root.paired ? root.localize("Connect iPhone", "连接 iPhone") : root.localize("Pair over Wi-Fi", "无线配对");
                     go=>{root.command(root.busy ? "stop" : root.camera ? (root.moblin ? "receive" : "safari") : root.paired ? "mirror" : "pair");}
                 }
-                if !root.busy: Button { y:118px;label:root.camera ? "返回手机镜像" : "用作摄像头";go=>{root.command("switch");}}
-                if root.waiting: Caption {y:118px;height:48px; font-size:12px;text:root.moblin ? "在 Moblin 中选 iPhone Desk，点 Go Live" : "本地临时证书 · 请核对地址\n请在 Safari 中允许相机并保持前台"; }
+                if !root.busy: Button { y:118px;label:root.camera ? root.localize("Back to mirroring", "返回手机镜像") : root.localize("Use as webcam", "用作摄像头");go=>{root.command("switch");}}
+                if root.waiting: Caption {y:118px;height:48px; font-size:12px;text:root.moblin ? root.localize("Select iPhone Desk in Moblin and tap Go Live.", "在 Moblin 中选 iPhone Desk，点 Go Live") : root.localize("Verify the address and certificate.\nAllow camera access and keep Safari open.", "本地临时证书 · 请核对地址\n请在 Safari 中允许相机并保持前台"); }
             }
         }
         if root.live: Rectangle {
@@ -199,8 +203,8 @@ export component Desk inherits Window {
         if !root.live && !root.settings: Rectangle {
             x:parent.width - self.width - 13px; y:13px; width:78px; height:40px;
             border-radius:20px;background:#16172a5c;
-            Tool {x:3px;icon:@image-url("icons/hide.svg");hint:"收起";go=>{root.command("hide");}}
-            Tool {x:39px;icon:@image-url("icons/gear.svg");hint:"设置";go=>{root.settings=true;}}
+            Tool {x:3px;icon:@image-url("icons/hide.svg");hint:root.localize("Hide", "收起");go=>{root.command("hide");}}
+            Tool {x:39px;icon:@image-url("icons/gear.svg");hint:root.localize("Settings", "设置");go=>{root.settings=true;}}
         }
         if root.settings: Rectangle {
             background:#0a0c20b8;
@@ -208,18 +212,18 @@ export component Desk inherits Window {
             Rectangle {
                 width:min(305px,parent.width - 24px);height:min(root.busy ? 248px : root.camera ? 348px : 298px,parent.height - 14px);background:#1e2138fa; border-radius:25px;
                 TouchArea {}
-                Caption {x:20px;y:10px;height:40px;font-size:18px; font-weight:650;text:"映屿设置";}
-                Tool {x:parent.width - 48px;y:12px;icon:@image-url("icons/close.svg");hint:"返回";go=>{root.settings=false;}}
+                Caption {x:20px;y:10px;height:40px;font-size:18px; font-weight:650;text:root.localize("Mira settings", "映屿设置");}
+                Tool {x:parent.width - 48px;y:12px;icon:@image-url("icons/close.svg");hint:root.localize("Back", "返回");go=>{root.settings=false;}}
                 VerticalLayout {y:55px; x:15px; width:parent.width - 30px;alignment:start;spacing:6px;
                     Caption {height:22px;text:"Wi-Fi    "+root.ip; font-size:13px;color:#c1c6ec;}
                     HorizontalLayout {spacing:4px;
-                        for size[i] in ["小","中","大"]: Button {label:size;filled:round(root.zoom*100)==(i==0 ? 85 : i==1 ? 100 : 115);go=>{root.zoom=i==0 ? 0.85 : i==1 ? 1 : 1.15;}}
+                        for size[i] in [root.localize("Small", "小"),root.localize("Medium", "中"),root.localize("Large", "大")]: Button {label:size;filled:round(root.zoom*100)==(i==0 ? 85 : i==1 ? 100 : 115);go=>{root.zoom=i==0 ? 0.85 : i==1 ? 1 : 1.15;}}
                     }
-                    if !root.busy: Button {label:root.camera ? (root.moblin ? "改用 Safari" : "改用 Moblin") : "重新配对";go=>{if root.camera {root.moblin=!root.moblin;}else{root.command("pair");}}}
-                    if !root.busy && root.camera: Button {label:"测试虚拟摄像头";go=>{root.command("demo");}}
-                    if !root.busy: Button {label:root.multiple ? "切换局域网地址" : "刷新局域网地址";go=>{root.action("refresh");}}
-                    if root.busy: Button {label:"断开连接";go=>{root.command("stop");}}
-                    Button {label:"退出映屿";go=>{root.command("quit");}}
+                    if !root.busy: Button {label:root.camera ? (root.moblin ? root.localize("Use Safari", "改用 Safari") : root.localize("Use Moblin", "改用 Moblin")) : root.localize("Pair again", "重新配对");go=>{if root.camera {root.moblin=!root.moblin;}else{root.command("pair");}}}
+                    if !root.busy && root.camera: Button {label:root.localize("Test virtual camera", "测试虚拟摄像头");go=>{root.command("demo");}}
+                    if !root.busy: Button {label:root.multiple ? root.localize("Switch network address", "切换局域网地址") : root.localize("Refresh network address", "刷新局域网地址");go=>{root.action("refresh");}}
+                    if root.busy: Button {label:root.localize("Disconnect", "断开连接");go=>{root.command("stop");}}
+                    Button {label:root.localize("Quit Mira", "退出映屿");go=>{root.command("quit");}}
                 }
             }
         }

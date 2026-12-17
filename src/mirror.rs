@@ -1,5 +1,6 @@
 // Local transport for the pinned adapter. H.265 is decoded in GStreamer;
 // the screen, coordinate conversion and input controls belong to the Rust UI.
+use crate::lang::tr;
 use crate::{media::Video, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use gst::prelude::*;
@@ -114,12 +115,13 @@ impl Api {
     }
 }
 fn configure(src: &gst_app::AppSrc, config: &Value) -> Result<()> {
-    let description = config["description"]
-        .as_str()
-        .ok_or("手机未提供 HEVC 解码参数")?;
+    let description = config["description"].as_str().ok_or(tr(
+        "Missing HEVC parameters from iPhone.",
+        "手机未提供 HEVC 解码参数",
+    ))?;
     let bytes = STANDARD.decode(description)?;
     if bytes.len() < 23 || bytes[0] != 1 {
-        return Err("无效的 HEVC 解码参数".into());
+        return Err(tr("Invalid HEVC parameters.", "无效的 HEVC 解码参数").into());
     }
     let caps = gst::Caps::builder("video/x-h265")
         .field("stream-format", "hvc1")
@@ -134,7 +136,7 @@ fn packet(stream: &mut impl Read) -> Result<(u8, Vec<u8>)> {
     stream.read_exact(&mut header)?;
     let len = u32::from_be_bytes(header[..4].try_into().unwrap()) as usize;
     if !(2..=16 * 1024 * 1024).contains(&len) {
-        return Err("视频帧长度无效".into());
+        return Err(tr("Invalid video frame length.", "视频帧长度无效").into());
     }
     let mut payload = vec![0; len - 1];
     stream.read_exact(&mut payload)?;
@@ -165,7 +167,7 @@ fn receive(api: Api, src: gst_app::AppSrc, events: mpsc::Sender<i32>) -> Result<
             5 => {
                 let info: Value = serde_json::from_slice(&body)?;
                 if info["disconnected"] == true {
-                    return Err("手机连接已断开".into());
+                    return Err(tr("iPhone connection lost.", "手机连接已断开").into());
                 }
             }
             _ => {}
@@ -190,10 +192,12 @@ pub fn view(
     let start = std::time::Instant::now();
     while !ctx.stopped() {
         if exited()? {
-            return Err("手机已断开".into());
+            return Err(tr("iPhone disconnected.", "手机已断开").into());
         }
         if recv.is_finished() {
-            return recv.join().map_err(|_| "视频连接线程异常")?;
+            return recv
+                .join()
+                .map_err(|_| tr("Video stream interrupted.", "视频连接线程异常"))?;
         }
         for r in rx.try_iter() {
             rotation = r.rem_euclid(360);
@@ -210,19 +214,30 @@ pub fn view(
         if let Some(frame) = player.frame()? {
             if !connected {
                 connected = true;
-                ctx.status("已连接 · 点击或拖动手机画面即可操作");
+                ctx.status(tr(
+                    "Connected. Click or drag to control your iPhone.",
+                    "已连接 · 点击或拖动手机画面即可操作",
+                ));
             }
             ctx.present(frame);
         }
         if !connected && start.elapsed() > Duration::from_secs(25) {
-            return Err("没有收到可解码的画面，请解锁手机并重试".into());
+            return Err(tr(
+                "No video received. Unlock your iPhone and retry.",
+                "没有收到可解码的画面，请解锁手机并重试",
+            )
+            .into());
         }
         for command in inputs.try_iter().take(16) {
             if ctx.stopped() {
                 break;
             }
-            api.input(command, rotation)
-                .map_err(|_| "发送操作失败，连接已停止")?;
+            api.input(command, rotation).map_err(|_| {
+                tr(
+                    "Could not send input. Disconnected.",
+                    "发送操作失败，连接已停止",
+                )
+            })?;
         }
     }
     Ok(())

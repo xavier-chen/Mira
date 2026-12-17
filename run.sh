@@ -6,5 +6,5 @@ if [ -x ./target/release/iphone-desk ]; then
 elif [ -x ./target/debug/iphone-desk ]; then
     exec ./target/debug/iphone-desk "$@"
 fi
-echo '请先在 iphone-desk 目录运行 ./setup.sh' >&2
+echo 'Run ./setup.sh in the Mira directory first.' >&2
 exit 1

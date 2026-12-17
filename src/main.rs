@@ -1,10 +1,12 @@
 mod config;
 mod device;
+mod lang;
 mod media;
 mod mirror;
 mod safari;
 mod swipe;
 mod tray;
+use crate::lang::tr;
 use media::{Frame, Source};
 use mirror::Input;
 use std::{
@@ -72,9 +74,10 @@ impl State {
             .map_or(0, |i| (i + 1) % addrs.len());
         self.ip = addrs.get(pos).copied();
         ui.set_multiple(addrs.len() > 1);
-        ui.set_ip(self.ip.map_or("未发现局域网地址".into(), |ip| {
-            ip.to_string().into()
-        }));
+        ui.set_ip(self.ip.map_or(
+            tr("No local address", "未发现局域网地址").into(),
+            |ip| ip.to_string().into(),
+        ));
     }
     fn send(&self, input: Input) {
         if let Some(s) = self.session.as_ref().filter(|s| !s.ctx.stopped()) {
@@ -102,7 +105,7 @@ impl State {
                 if let Some(s) = &mut self.session {
                     s.switch = action == "switch";
                     s.ctx.stop.store(true, Ordering::Release);
-                    ui.set_status("正在释放连接…".into());
+                    ui.set_status(tr("Disconnecting…", "正在释放连接…").into());
                     ui.set_pin("".into());
                 } else if action == "switch" {
                     ui.set_camera(!ui.get_camera());
@@ -117,7 +120,13 @@ impl State {
             "reset" => {
                 config::camera_key(true)?;
                 ui.set_failed(false);
-                ui.set_status("已更新密钥，下次使用请重新扫码".into());
+                ui.set_status(
+                    tr(
+                        "Key updated. Scan again next time.",
+                        "已更新密钥，下次使用请重新扫码",
+                    )
+                    .into(),
+                );
             }
             "pair" | "mirror" | "demo" | "receive" | "safari" => {
                 let ctx = Context {
@@ -130,7 +139,11 @@ impl State {
                 let mut key = String::new();
                 if action == "safari" {
                     if !ip.is_private() {
-                        return Err("请连接 Wi-Fi 并刷新地址".into());
+                        return Err(tr(
+                            "Join Wi-Fi and refresh your network address.",
+                            "请连接 Wi-Fi 并刷新地址",
+                        )
+                        .into());
                     }
                     key = config::secret()?;
                     let host = format!("https://{ip}:{}", safari::PORT);
@@ -138,7 +151,11 @@ impl State {
                     ui.set_stream_url(host.into());
                 } else if action == "receive" {
                     if !ip.is_private() {
-                        return Err("请连接 Wi-Fi 并刷新地址".into());
+                        return Err(tr(
+                            "Join Wi-Fi and refresh your network address.",
+                            "请连接 Wi-Fi 并刷新地址",
+                        )
+                        .into());
                     }
                     key = config::camera_key(false)?;
                     let url = config::camera_url(ip, &key);
@@ -149,7 +166,7 @@ impl State {
                 ui.set_failed(false);
                 ui.set_pairing(action == "pair");
                 ui.set_demo(action == "demo");
-                ui.set_status("正在启动…".into());
+                ui.set_status(tr("Starting…", "正在启动…").into());
                 let job = ctx.clone();
                 let name = action.to_owned();
                 let worker = thread::spawn(move || {
@@ -163,7 +180,9 @@ impl State {
                                 _ => media::camera(&job, ip, &key, Source::Moblin),
                             }
                         }))
-                        .unwrap_or_else(|_| Err("连接意外停止".into()));
+                        .unwrap_or_else(|_| {
+                            Err(tr("The connection stopped unexpectedly.", "连接意外停止").into())
+                        });
                     let _ = job
                         .tx
                         .send(Event::Done(result.err().map(|e| e.to_string())));
@@ -210,7 +229,13 @@ impl State {
             Event::Status(s) => ui.set_status(s.into()),
             Event::Pin(s) => {
                 ui.set_pin(s.into());
-                ui.set_status("请在手机上确认，切勿分享配对码".into());
+                ui.set_status(
+                    tr(
+                        "Confirm on your iPhone. Keep the code private.",
+                        "请在手机上确认，切勿分享配对码",
+                    )
+                    .into(),
+                );
             }
         }
     }
@@ -223,11 +248,17 @@ fn idle(ui: &Desk) {
     ui.set_failed(false);
     ui.set_status(
         if ui.get_camera() {
-            "等待开启 · 视频仅在局域网传输"
+            tr(
+                "Ready to receive video on your local network.",
+                "等待开启 · 视频仅在局域网传输",
+            )
         } else if ui.get_paired() {
-            "已保存配对 · 待连接"
+            tr("iPhone paired and ready to connect.", "已保存配对 · 待连接")
         } else {
-            "尚未配对 · 手机与电脑需要在同一网络"
+            tr(
+                "To pair, join the same Wi-Fi network.",
+                "尚未配对 · 手机与电脑需要在同一网络",
+            )
         }
         .into(),
     );
@@ -242,6 +273,7 @@ fn main() -> Result<()> {
         return Ok(());
     };
     let ui = Desk::new().map_err(|e| e.to_string())?;
+    ui.set_chinese(lang::chinese());
     ui.set_camera(camera);
     // Allow a restarted session to reopen at the same preset size.
     match std::env::var("MIRA_ZOOM").as_deref() {

@@ -1,3 +1,4 @@
+use crate::lang::tr;
 use ksni::blocking::TrayMethods;
 use std::{io, os::unix::net::UnixDatagram, path::PathBuf, sync::mpsc::Sender};
 pub struct Tray(Sender<&'static str>);
@@ -6,7 +7,7 @@ impl ksni::Tray for Tray {
         "mira-iphone".into()
     }
     fn title(&self) -> String {
-        "映屿 · Mira".into()
+        tr("Mira", "映屿 · Mira").into()
     }
     fn icon_name(&self) -> String {
         "phone-symbolic".into()
@@ -27,15 +28,15 @@ impl ksni::Tray for Tray {
             .into()
         };
         vec![
-            item("显示映屿", "show"),
-            item("收起到托盘", "hide"),
+            item(tr("Show Mira", "显示映屿"), "show"),
+            item(tr("Hide to tray", "收起到托盘"), "hide"),
             MenuItem::Separator,
-            item("连接 iPhone", "connect"),
-            item("无线摄像头", "camera"),
-            item("断开连接", "stop"),
+            item(tr("Connect iPhone", "连接 iPhone"), "connect"),
+            item(tr("Wireless webcam", "无线摄像头"), "camera"),
+            item(tr("Disconnect", "断开连接"), "stop"),
             MenuItem::Separator,
-            item("设置", "settings"),
-            item("退出映屿", "quit"),
+            item(tr("Settings", "设置"), "settings"),
+            item(tr("Quit Mira", "退出映屿"), "quit"),
         ]
     }
 }
